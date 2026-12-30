@@ -42,19 +42,23 @@ function start(player) {
   // Ensure ads are watched at x1 speed and speed cannot be changed for the duration of the ad
   player.ads.preAdPlaybackRate_ = player.playbackRate();
   player.playbackRate(1);
-  if (player.controlBar &&
-      player.controlBar.playbackRateMenuButton &&
-      player.controlBar.playbackRateMenuButton.playbackRateSupported &&
-      !player.controlBar.playbackRateMenuButton.hasClass('vjs-hidden')) {
-    player.controlBar.playbackRateMenuButton.hide();
-    player.ads.showPlaybackMenuOnAdEnd_ = true;
-  } else {
-    player.ads.showPlaybackMenuOnAdEnd_ = false;
+
+  // Removing a child can leave the control bar pointing to a disposed button.
+  const button = player.controlBar && player.controlBar.playbackRateMenuButton;
+
+  player.ads.hiddenPlaybackRateMenuButton_ = null;
+  if (button && button.playbackRateSupported && button.el() && !button.hasClass('vjs-hidden')) {
+    button.hide();
+    player.ads.hiddenPlaybackRateMenuButton_ = button;
   }
 }
 
 function end(player, callback) {
   player.ads.debug('Ending ad break');
+
+  const button = player.ads.hiddenPlaybackRateMenuButton_;
+
+  player.ads.hiddenPlaybackRateMenuButton_ = null;
 
   if (callback === undefined) {
     callback = () => {};
@@ -90,8 +94,10 @@ function end(player, callback) {
 
   // Reset playback
   player.playbackRate(player.ads.preAdPlaybackRate_);
-  if (player.ads.showPlaybackMenuOnAdEnd_) {
-    player.controlBar.playbackRateMenuButton.show();
+
+  // Another plugin may have replaced the button during the ad.
+  if (button && player.controlBar && player.controlBar.playbackRateMenuButton === button && button.el()) {
+    button.show();
   }
 }
 

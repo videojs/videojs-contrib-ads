@@ -1043,6 +1043,64 @@ QUnit.test('playback rate menu is hidden during ad playback if playbackrate supp
   assert.notOk(this.player.controlBar.playbackRateMenuButton.hasClass('vjs-hidden'), 'Playback rate menu is shown when ad finishes');
 });
 
+QUnit.test('a playback rate menu disposed before an ad does not interrupt playback rate changes', function(assert) {
+  const controlBar = this.player.controlBar;
+  const button = controlBar.playbackRateMenuButton;
+
+  this.player.playbackRates([1, 2]);
+  controlBar.removeChild(button);
+  button.dispose();
+  this.player.trigger('adsready');
+  this.player.trigger('play');
+  this.player.playbackRate(2);
+  this.player.tech_.trigger('ratechange');
+
+  this.player.ads.startLinearAdMode();
+  this.player.tech_.trigger('ratechange');
+  assert.strictEqual(this.player.playbackRate(), 1, 'ad plays at normal speed');
+
+  this.player.ads.endLinearAdMode();
+  this.player.tech_.trigger('ratechange');
+  assert.strictEqual(this.player.playbackRate(), 2, 'content speed is restored');
+});
+
+QUnit.test('a playback rate menu disposed during an ad is not shown at ad end', function(assert) {
+  const controlBar = this.player.controlBar;
+  const button = controlBar.playbackRateMenuButton;
+
+  this.player.playbackRates([1, 2]);
+  this.player.trigger('adsready');
+  this.player.trigger('play');
+  this.player.ads.startLinearAdMode();
+  assert.ok(button.hasClass('vjs-hidden'), 'the menu was hidden');
+
+  controlBar.removeChild(button);
+  button.dispose();
+  const show = this.sandbox.spy(button, 'show');
+
+  this.player.ads.endLinearAdMode();
+  assert.notOk(show.called, 'the disposed menu was left alone');
+});
+
+QUnit.test('a replacement playback rate menu keeps its own visibility at ad end', function(assert) {
+  const controlBar = this.player.controlBar;
+  const button = controlBar.playbackRateMenuButton;
+
+  this.player.playbackRates([1, 2]);
+  this.player.trigger('adsready');
+  this.player.trigger('play');
+  this.player.ads.startLinearAdMode();
+
+  controlBar.removeChild(button);
+  button.dispose();
+  const replacement = controlBar.addChild('PlaybackRateMenuButton');
+
+  controlBar.playbackRateMenuButton = replacement;
+  replacement.hide();
+  this.player.ads.endLinearAdMode();
+  assert.ok(replacement.hasClass('vjs-hidden'), 'the replacement is still hidden');
+});
+
 QUnit.test('error() - returns the current error when no params are passed in', function(assert) {
   const expectedError = { errorType: 'test-error' };
 
