@@ -130,6 +130,19 @@ export function restorePlayerSnapshot(player, callback) {
     // We check snapshotObject.ended because the content starts at the beginning again
     // after being restored.
     } else if (snapshotObject.ended) {
+      // A paused seek to the end can set ended without firing the event.
+      // Let a native ended event finish the restore first if one was queued.
+      player.any(['contentseeked', 'resumeended'], (event) => {
+        if (event.type === 'contentseeked') {
+          player.setTimeout(() => {
+            if (player.ads.snapshot === snapshotObject && player.ads.isContentResuming() &&
+                player.paused() && player.ended()) {
+              player.trigger('resumeended');
+            }
+          }, 0);
+        }
+      });
+
       // For postrolls, seek to the player's current duration.
       // It could be different from the snapshot's currentTime due to
       // inaccuracy in HLS.

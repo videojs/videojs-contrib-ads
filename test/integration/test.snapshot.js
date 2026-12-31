@@ -179,6 +179,66 @@ QUnit.test('snapshot does not resume playback after post-rolls', function(assert
   assert.strictEqual(playSpy.callCount, 0, 'content playback should not have been resumed');
 });
 
+// Restore a postroll that used the content element to play the ad.
+function restorePostroll(player, clock) {
+  player.src({src: 'http://vjs.zencdn.net/v/oceans.webm', type: 'video/webm'});
+  player.trigger('loadstart');
+  player.trigger('adsready');
+  player.trigger('play');
+  player.trigger('adtimeout');
+  player.trigger('playing');
+  player.ended = () => true;
+  player.trigger('ended');
+
+  player.ads.startLinearAdMode();
+  player.src({src: '//example.com/ad.webm', type: 'video/webm'});
+  player.trigger('loadstart');
+  player.ads.endLinearAdMode();
+  player.duration(60);
+  player.trigger('canplay');
+  clock.tick(1000);
+}
+
+QUnit.test('paused postroll completes when seeking to the end does not fire ended', function(assert) {
+  const ended = sinon.spy();
+
+  this.player.on('ended', ended);
+  restorePostroll(this.player, this.clock);
+  assert.ok(this.player.ads.isContentResuming(), 'waiting for the seek');
+
+  this.player.trigger('seeked');
+  this.clock.tick(1000);
+
+  assert.strictEqual(ended.callCount, 1, 'content ended once');
+  assert.notOk(this.player.ads.isInAdMode(), 'left ad mode');
+  assert.notOk(this.player.ads.snapshot, 'released the snapshot');
+});
+
+QUnit.test('paused postroll respects a native ended event after seeked', function(assert) {
+  const ended = sinon.spy();
+
+  this.player.on('ended', ended);
+  restorePostroll(this.player, this.clock);
+  this.player.trigger('seeked');
+  this.player.trigger('ended');
+  this.clock.tick(1000);
+
+  assert.strictEqual(ended.callCount, 1, 'no duplicate ended event');
+});
+
+QUnit.test('paused postroll does not end on a seek before the end', function(assert) {
+  const ended = sinon.spy();
+
+  this.player.on('ended', ended);
+  restorePostroll(this.player, this.clock);
+  this.player.ended = () => false;
+  this.player.trigger('seeked');
+  this.clock.tick(1000);
+
+  assert.strictEqual(ended.callCount, 0, 'content has not ended');
+  assert.ok(this.player.ads.isContentResuming(), 'still waiting for the end');
+});
+
 QUnit.test('snapshot does not resume playback after a burned-in post-roll', function(assert) {
   this.player.trigger('adsready');
   this.player.trigger('play');
