@@ -15,9 +15,7 @@ function start(player) {
   player.trigger('adstart');
 
   // Capture current player state snapshot
-  if (player.ads.shouldTakeSnapshots()) {
-    player.ads.snapshot = snapshot.getPlayerSnapshot(player);
-  }
+  player.ads.snapshot = player.ads.shouldTakeSnapshots() ? snapshot.getPlayerSnapshot(player) : null;
 
   // Mute the player behind the ad
   if (player.ads.shouldPlayContentBehindAd(player) && !player.ads.settings.stitchedAds) {
@@ -76,14 +74,16 @@ function end(player, callback) {
     player.addClass('vjs-live');
   }
 
-  // Restore snapshot
-  if (player.ads.shouldTakeSnapshots()) {
+  // The ad's duration can differ from the content's. Restore what we saved
+  // at the start of the break instead of testing for live playback again.
+  if (player.ads.snapshot) {
     snapshot.restorePlayerSnapshot(player, callback);
 
   // Reset the volume to pre-ad levels
   } else {
-    if (player.ads.preAdVolume_) {
+    if (typeof player.ads.preAdVolume_ === 'number') {
       player.volume(player.ads.preAdVolume_);
+      delete player.ads.preAdVolume_;
     }
     callback();
   }
