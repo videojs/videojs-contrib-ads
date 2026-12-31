@@ -82,6 +82,8 @@ function end(player, callback) {
   // Reset the volume to pre-ad levels
   } else {
     if (typeof player.ads.preAdVolume_ === 'number') {
+      // A source change during this live break must not skip the next restore.
+      player.ads.disableNextSnapshotRestore = false;
       player.volume(player.ads.preAdVolume_);
       delete player.ads.preAdVolume_;
     }
