@@ -412,6 +412,75 @@ QUnit.test('No snapshot if duration is Infinity', function(assert) {
   assert.strictEqual(this.player.currentSrc(), newSrc, 'source is not reset');
 });
 
+if (!videojs.browser.IS_IOS && !videojs.browser.IS_ANDROID) {
+  QUnit.test('live break restores volume when the duration becomes finite', function(assert) {
+    const player = this.player;
+
+    player.trigger('adsready');
+    player.trigger('play');
+    player.duration(Infinity);
+    player.volume(0.5);
+    player.ads.startLinearAdMode();
+    assert.notOk(player.ads.snapshot, 'no snapshot was taken');
+    assert.strictEqual(player.volume(), 0, 'content plays muted behind the ad');
+
+    player.duration(15);
+    player.ads.endLinearAdMode();
+    assert.strictEqual(player.volume(), 0.5, 'content volume is restored');
+  });
+
+  QUnit.test('live break restores a zero volume after the ad changes it', function(assert) {
+    const player = this.player;
+
+    player.trigger('adsready');
+    player.trigger('play');
+    player.duration(Infinity);
+    player.volume(0);
+    player.ads.startLinearAdMode();
+    player.volume(0.5);
+    player.ads.endLinearAdMode();
+    assert.strictEqual(player.volume(), 0, 'the original zero volume is restored');
+  });
+
+  QUnit.test('skipping restoration during a live break does not skip the next break', function(assert) {
+    const player = this.player;
+    const content = {src: 'http://example.com/new-content.webm', type: 'video/webm'};
+
+    player.trigger('adsready');
+    player.trigger('play');
+    player.duration(Infinity);
+    player.ads.startLinearAdMode();
+    player.ads.disableNextSnapshotRestore = true;
+    player.src(content);
+    player.duration(60);
+    player.ads.endLinearAdMode();
+    player.trigger('playing');
+    assert.strictEqual(player.currentSrc(), content.src, 'the intentional source change is kept');
+
+    player.ads.startLinearAdMode();
+    player.src({src: 'http://example.com/ad.webm', type: 'video/webm'});
+    player.ads.endLinearAdMode();
+    assert.strictEqual(player.currentSrc(), content.src, 'the next ad restores the new content');
+  });
+
+  QUnit.test('live break duration change does not discard a content snapshot', function(assert) {
+    const player = this.player;
+    const content = {src: 'http://example.com/content.webm', type: 'video/webm'};
+
+    player.src(content);
+    player.trigger('adsready');
+    player.trigger('play');
+    player.duration(60);
+    player.ads.startLinearAdMode();
+    assert.ok(player.ads.snapshot, 'the original source was captured');
+
+    player.src({src: 'http://example.com/ad.webm', type: 'video/webm'});
+    player.duration(Infinity);
+    player.ads.endLinearAdMode();
+    assert.strictEqual(player.currentSrc(), content.src, 'the content source is restored');
+  });
+}
+
 QUnit.test('Snapshot and text tracks', function(assert) {
   const trackSrc = '/test/integration/lib/testcaption.vtt';
   const originalAddTrack = this.player.addTextTrack;
